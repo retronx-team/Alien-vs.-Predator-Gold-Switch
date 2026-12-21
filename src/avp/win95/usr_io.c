@@ -1499,7 +1499,12 @@ void ReadPlayerGameInput(STRATEGYBLOCK* sbPtr)
 				playerStatusPtr->Mvt_PitchIncrement = y2Axis;
 			}
 
+#if defined(__SWITCH__)
+            /* the Alien turns with the right stick too, like the others */
+            if(1)
+#else
             if(AvP.PlayerType != I_Alien)
+#endif
             {
                 if(x2Axis>JOYSTICK_DEAD_ZONE)
                 {
@@ -1532,7 +1537,12 @@ void ReadPlayerGameInput(STRATEGYBLOCK* sbPtr)
 			}
 		}
 
+#if defined(__SWITCH__)
+        /* left stick sideways strafes for every species, as for the Marine */
+        if (0)
+#else
         if (AvP.PlayerType == I_Alien)
+#endif
         {
             if(xAxis<-JOYSTICK_DEAD_ZONE)
             {
