@@ -19,7 +19,8 @@ extern void EndMusicBink();
 
 
 //---- ingame fmv
-typedef unsigned int 	FMVHandle;
+#include <stdint.h>
+typedef uintptr_t 	FMVHandle;
 
 extern FMVHandle  	CreateBinkFMV(char* filenamePtr);
 extern int			UpdateBinkFMV(FMVHandle aFmvHandle, int volume);
