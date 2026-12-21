@@ -648,8 +648,11 @@ static void DumpVideoModeInfo(SDL_Window* w) {
 }
 #endif
 
+int ScreenModeGeneration = 0;	/* bumped whenever the virtual screen changes */
+
 static void SetWindowSize(int PhysicalWidth, int PhysicalHeight, int VirtualWidth, int VirtualHeight)
 {
+	ScreenModeGeneration++;
 #if defined(WINDOW_SIZE_DEBUG)
 	printf("SetWindowSize(%d,%d,%d,%d); %d\n", PhysicalWidth, PhysicalHeight, VirtualWidth, VirtualHeight, CurrentVideoMode);
 #endif
@@ -1408,45 +1411,75 @@ void CheckForWindowsMessages()
 		
 		numbuttons = SDL_JoystickNumButtons(joy);
 		if (numbuttons > 16) numbuttons = 16;
-		
+
+		{
+		/* Switch pad (SDL button numbers): 0 A, 1 B, 10 Plus, 11 Minus.
+		   Menus: A and Plus confirm, B and Minus go back.
+		   In game: Plus pauses (Escape), Minus is Enter; A and B are free to bind.
+		   While a control is being rebound every button passes through as itself,
+		   except Minus, which cancels. */
+		extern int AvPMenus_UserChangingKeyConfig(void);
+		static int joyHeldCR = 0, joyHeldEsc = 0;
+		int inMenus = (main_loop_state != 5 || InGameMenusAreRunning());
+		int rebinding = inMenus && AvPMenus_UserChangingKeyConfig();
+		int wantCR = 0, wantEsc = 0;
+
 		for (x = 0; x < numbuttons; x++) {
-			if (SDL_JoystickGetButton(joy, x)) {
+			int down = SDL_JoystickGetButton(joy, x);
+			int mapped = 0;	/* 1 = Enter, 2 = Escape */
+
+			if (rebinding) {
+				if (x == 11) mapped = 2;
+			} else if (inMenus) {
+				if (x == 0 || x == 10) mapped = 1;
+				else if (x == 1 || x == 11) mapped = 2;
+			} else {
+				if (x == 10) mapped = 2;
+				else if (x == 11) mapped = 1;
+			}
+
+			if (mapped) {
+				if (mapped == 1) wantCR |= down; else wantEsc |= down;
+				KeyboardInput[KEY_JOYSTICK_BUTTON_1+x] = 0;
+				continue;
+			}
+
+			if (down) {
 				GotAnyKey = 1;
-				if(KEY_JOYSTICK_BUTTON_1+x == KEY_JOYSTICK_BUTTON_12)
-				{
-					if (!KeyboardInput[KEY_CR]) {
-						KeyboardInput[KEY_CR] = 1;
-						DebouncedKeyboardInput[KEY_CR] = 1;
-						DebouncedGotAnyKey = 1;
-					}
-					continue;
-				}
-				else if(KEY_JOYSTICK_BUTTON_1+x == KEY_JOYSTICK_BUTTON_11)
-				{
-					if (!KeyboardInput[KEY_ESCAPE]) {
-						KeyboardInput[KEY_ESCAPE] = 1;
-						DebouncedKeyboardInput[KEY_ESCAPE] = 1;
-						DebouncedGotAnyKey = 1;
-					}
-					continue;
-				}
-				
 				if (!KeyboardInput[KEY_JOYSTICK_BUTTON_1+x]) {
 					KeyboardInput[KEY_JOYSTICK_BUTTON_1+x] = 1;
 					DebouncedKeyboardInput[KEY_JOYSTICK_BUTTON_1+x] = 1;
 					DebouncedGotAnyKey = 1;
 				}
 			} else {
-				if(KEY_JOYSTICK_BUTTON_1+x == KEY_JOYSTICK_BUTTON_12)
-				{
-					KeyboardInput[KEY_CR] = 0;
-				}
-				else if(KEY_JOYSTICK_BUTTON_1+x == KEY_JOYSTICK_BUTTON_11)
-				{
-					KeyboardInput[KEY_ESCAPE] = 0;
-				}
 				KeyboardInput[KEY_JOYSTICK_BUTTON_1+x] = 0;
-			}	
+			}
+		}
+
+		if (wantCR) {
+			GotAnyKey = 1;
+			if (!KeyboardInput[KEY_CR]) {
+				KeyboardInput[KEY_CR] = 1;
+				DebouncedKeyboardInput[KEY_CR] = 1;
+				DebouncedGotAnyKey = 1;
+			}
+			joyHeldCR = 1;
+		} else if (joyHeldCR) {
+			KeyboardInput[KEY_CR] = 0;
+			joyHeldCR = 0;
+		}
+		if (wantEsc) {
+			GotAnyKey = 1;
+			if (!KeyboardInput[KEY_ESCAPE]) {
+				KeyboardInput[KEY_ESCAPE] = 1;
+				DebouncedKeyboardInput[KEY_ESCAPE] = 1;
+				DebouncedGotAnyKey = 1;
+			}
+			joyHeldEsc = 1;
+		} else if (joyHeldEsc) {
+			KeyboardInput[KEY_ESCAPE] = 0;
+			joyHeldEsc = 0;
+		}
 		}
 
 		if(main_loop_state != 5 || InGameMenusAreRunning()) { /* Not Ingame */
