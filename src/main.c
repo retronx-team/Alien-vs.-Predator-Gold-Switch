@@ -652,12 +652,12 @@ int ScreenModeGeneration = 0;	/* bumped whenever the virtual screen changes */
 
 /* The game draws its 2D parts (HUD, on-screen messages, mission briefing,
    loading tips) in "virtual" pixels. At the Switch's 1080p they came out
-   unreadably small, so in game the virtual screen is 540 lines tall (2x at
-   1080p, 1.33x at 720p). The 3D view still renders at the full resolution. */
+   unreadably small, so in game the virtual screen is 480 lines tall (2.25x
+   at 1080p, 1.5x at 720p). The 3D view still renders at the full resolution. */
 static int InGameVirtualHeight(int h)
 {
 #if defined(__SWITCH__)
-	return h > 540 ? 540 : h;
+	return h > 480 ? 480 : h;
 #else
 	return h;
 #endif

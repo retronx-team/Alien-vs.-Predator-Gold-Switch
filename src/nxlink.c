@@ -13,7 +13,7 @@ void setup_nxlink(void)
         if (freopen("sdmc:/switch/AvP_Gold_log.txt", "a", stderr))
             setvbuf(stderr, NULL, _IONBF, 0);
     }
-    printf("AvP Gold for Switch 0.0.8 starting\n");
+    printf("AvP Gold for Switch 0.0.9 starting\n");
 }
 
 /* The system keyboard, for the menus' text fields (profile names, IP addresses).
