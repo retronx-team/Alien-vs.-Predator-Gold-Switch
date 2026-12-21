@@ -1,0 +1,36 @@
+name: Switch
+
+# Builds AvP_Gold.nro with the current devkitPro toolchain. Every push makes a
+# downloadable artifact; a published release gets the .nro attached.
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  nro:
+    runs-on: ubuntu-24.04
+    container: devkitpro/devkita64:latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install Switch libraries
+        run: |
+          dkp-pacman -Syu --noconfirm --needed \
+            switch-sdl2 switch-openal-soft switch-ffmpeg switch-pkg-config switch-mesa switch-libdrm_nouveau
+      - name: Build AvP_Gold.nro
+        run: make -f Makefile.libnx -j4 AvP_Gold.nro
+      - uses: actions/upload-artifact@v6
+        with:
+          name: AvP_Gold
+          path: AvP_Gold.nro
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: AvP_Gold.nro
