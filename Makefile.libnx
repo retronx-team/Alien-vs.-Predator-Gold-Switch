@@ -62,7 +62,7 @@ CFLAGS	+=	-D__SWITCH__ $(INCLUDES) $(shell $(PKGCONF) --cflags $(PKGS))
 CXXFLAGS	:= $(CFLAGS) -fno-rtti -fno-exceptions -Wno-register
 
 # C only: this 1999-era code predates C23 and the stricter GCC 14+ defaults.
-CFLAGS	+=	-std=gnu17 -fpermissive
+CFLAGS	+=	-std=gnu17 -fpermissive -fcommon
 
 ASFLAGS	:=	-g $(ARCH)
 LDFLAGS	=	-specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
