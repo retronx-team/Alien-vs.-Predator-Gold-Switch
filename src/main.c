@@ -1757,14 +1757,17 @@ int main(int argc, char *argv[])
 	}
 #endif
 
+	printf("argv[0]: %s\n", argc > 0 && argv[0] ? argv[0] : "(none)");
 	InitGameDirectories(argv[0]);
 	
+	printf("startup: game folder ok, starting SDL\n");
 	if (InitSDL() == -1) {
 		fprintf(stderr, "Could not find a sutable resolution!\n");
 		fprintf(stderr, "At least 512x384 is needed.  Does OpenGL work?\n");
 		exit(EXIT_FAILURE);
 	}
 		
+	printf("startup: SDL ok\n");
 	LoadCDTrackList();
 	
 	SetFastRandom();
@@ -1774,8 +1777,10 @@ int main(int argc, char *argv[])
 #elif ALIEN_DEMO
 	ffInit("alienfastfile/ffinfo.txt","alienfastfile/");
 #else
+	printf("startup: loading fastfiles\n");
 	ffInit("fastfile/ffinfo.txt","fastfile/");
 #endif
+	printf("startup: InitGame\n");
 	InitGame();
 
 	WindowWidth = VideoModeList[CurrentVideoMode].w;
@@ -1783,27 +1788,32 @@ int main(int argc, char *argv[])
 	SetOGLVideoMode(0, 0);
 	SetSoftVideoMode(640, 480, 16);
 	
+	printf("startup: video mode\n");
 	InitialVideoMode();
 
 	/* Env_List can probably be removed */
 	Env_List[0]->main = LevelName;
 
+	printf("startup: system and renderer\n");
 	InitialiseSystem();
 	InitialiseRenderer();
 	
 	LoadKeyConfiguration();
 	
+	printf("startup: sound\n");
 	SoundSys_Start();
 	//BinkSys_Init();
 
 	if (WantCDRom) CDDA_Start();
 	
+	printf("startup: text strings\n");
 	InitTextStrings();
 	
 	BuildMultiplayerLevelNameArray();
 	
 	ChangeDirectDrawObject();
 	AvP.LevelCompleted = 0;
+	printf("startup: player sounds\n");
 	LoadSounds("PLAYER");
 
 	/* is this still neccessary? */
@@ -1820,6 +1830,7 @@ int main(int argc, char *argv[])
 	SetLevelToLoad(AVP_ENVIRONMENT_INVASION);
 #endif
 
+	printf("startup: done, entering menus\n");
 	main_loop_state = 1;
 	
 	while(1)
