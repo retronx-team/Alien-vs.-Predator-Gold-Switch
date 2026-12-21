@@ -1914,8 +1914,22 @@ static void main_loop(void) {
 			return;
 
 		case -1:
+#if defined(__SWITCH__)
+			/* "Exit" in the main menu, after the credits: actually quit. This
+			   used to stop the loop and leave the app frozen on the last frame,
+			   unable to even be closed from HOME. */
+			printf("exit: quitting\n");
+			{
+				extern void SoundSys_End(void);
+				extern void CDDA_End(void);
+				CDDA_End();
+				SoundSys_End();
+			}
+			exit(EXIT_SUCCESS);
+#else
 			printf("You can't exit the game!\n");
 			main_loop_state = 0;
+#endif
 			return;
 
 		case -999:
