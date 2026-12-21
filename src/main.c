@@ -650,6 +650,24 @@ static void DumpVideoModeInfo(SDL_Window* w) {
 
 int ScreenModeGeneration = 0;	/* bumped whenever the virtual screen changes */
 
+/* The game draws its 2D parts (HUD, on-screen messages, mission briefing,
+   loading tips) in "virtual" pixels. At the Switch's 1080p they came out
+   unreadably small, so in game the virtual screen is 540 lines tall (2x at
+   1080p, 1.33x at 720p). The 3D view still renders at the full resolution. */
+static int InGameVirtualHeight(int h)
+{
+#if defined(__SWITCH__)
+	return h > 540 ? 540 : h;
+#else
+	return h;
+#endif
+}
+static int InGameVirtualWidth(int w, int h)
+{
+	int vh = InGameVirtualHeight(h);
+	return (h > 0 && vh != h) ? (w * vh + h / 2) / h : w;
+}
+
 static void SetWindowSize(int PhysicalWidth, int PhysicalHeight, int VirtualWidth, int VirtualHeight)
 {
 	ScreenModeGeneration++;
@@ -935,7 +953,7 @@ static int SetOGLVideoMode(int Width, int Height)
 
 	SDL_GetWindowSize(window, &Width, &Height);
 
-	SetWindowSize(Width, Height, Width, Height);
+	SetWindowSize(Width, Height, InGameVirtualWidth(Width, Height), InGameVirtualHeight(Height));
 	
 	int NewWidth, NewHeight;
 	SDL_GetWindowSize(window, &NewWidth, &NewHeight);
@@ -1362,7 +1380,7 @@ void CheckForWindowsMessages()
 						if (RenderingMode == RENDERING_MODE_SOFTWARE) {
 							SetWindowSize(WindowWidth, WindowHeight, 640, 480);
 						} else {
-							SetWindowSize(WindowWidth, WindowHeight, WindowWidth, WindowHeight);
+							SetWindowSize(WindowWidth, WindowHeight, InGameVirtualWidth(WindowWidth, WindowHeight), InGameVirtualHeight(WindowHeight));
 						}
 						if (pglViewport != NULL) {
 							SDL_GL_GetDrawableSize(window, &WindowWidth, &WindowHeight);
@@ -1420,6 +1438,7 @@ void CheckForWindowsMessages()
 		   except Minus, which cancels. */
 		extern int AvPMenus_UserChangingKeyConfig(void);
 		static int joyHeldCR = 0, joyHeldEsc = 0;
+		static int latched[16];	/* meaning a held button had when pressed */
 		int inMenus = (main_loop_state != 5 || InGameMenusAreRunning());
 		int rebinding = inMenus && AvPMenus_UserChangingKeyConfig();
 		int wantCR = 0, wantEsc = 0;
@@ -1436,6 +1455,15 @@ void CheckForWindowsMessages()
 			} else {
 				if (x == 10) mapped = 2;
 				else if (x == 11) mapped = 1;
+			}
+			/* A button keeps the meaning it had when it went down: Plus pauses
+			   as Escape, and must not turn into Enter (= "resume") the moment
+			   the pause menu opens while it is still held. */
+			if (down) {
+				if (latched[x]) mapped = latched[x] - 1;
+				else latched[x] = mapped + 1;
+			} else {
+				latched[x] = 0;
 			}
 
 			if (mapped) {
