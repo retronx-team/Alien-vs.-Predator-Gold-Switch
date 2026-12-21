@@ -613,9 +613,12 @@ PLAYER_INPUT_CONFIGURATION DefaultAlienInputPrimaryConfig =
 };
 #endif
 #if defined(__SWITCH__)
-/* Switch controller defaults for new profiles (SDL button numbers: 0 A, 1 B,
-   2 X, 3 Y, 4/5 stick clicks, 6 L, 7 R, 8 ZL, 9 ZR, 10 Plus, 11 Minus,
-   12 left, 13 up, 14 right, 15 down). Sticks move and look; Plus pauses. */
+/* Switch controller defaults for new profiles, built on the layout the
+   original port shipped in its sample profile (B jump, R crouch, Y use,
+   ZR/ZL fire, D-pad weapons), with the gaps filled in.
+   SDL button numbers: 0 A, 1 B, 2 X, 3 Y, 4/5 stick clicks, 6 L, 7 R, 8 ZL,
+   9 ZR, 10 Plus, 11 Minus, 12 left, 13 up, 14 right, 15 down.
+   Sticks move and look; Plus pauses. */
 PLAYER_INPUT_CONFIGURATION DefaultMarineInputSecondaryConfig =
 {
 	KEY_VOID,			// Forward     (left stick)
@@ -631,23 +634,23 @@ PLAYER_INPUT_CONFIGURATION DefaultMarineInputSecondaryConfig =
 	KEY_VOID,			// LookDown
 	KEY_JOYSTICK_BUTTON_1+5,	// CentreView  R-stick click
 
-	KEY_JOYSTICK_BUTTON_1+4,	// Walk
-	KEY_JOYSTICK_BUTTON_1+1,	// Crouch      B
-	KEY_JOYSTICK_BUTTON_1+0,	// Jump        A
+	KEY_JOYSTICK_BUTTON_1+6,	// Walk
+	KEY_JOYSTICK_BUTTON_1+7,	// Crouch      R (hold)
+	KEY_JOYSTICK_BUTTON_1+1,	// Jump        B
 
-	KEY_JOYSTICK_BUTTON_1+2,	// Operate     X (Minus works too)
+	KEY_JOYSTICK_BUTTON_1+3,	// Operate     Y (Minus works too)
 
 	KEY_JOYSTICK_BUTTON_1+9,	// FirePrimaryWeapon   ZR
 	KEY_JOYSTICK_BUTTON_1+8,	// FireSecondaryWeapon ZL
 
-    {KEY_JOYSTICK_BUTTON_1+7},	// NextWeapon      R
-    {KEY_JOYSTICK_BUTTON_1+6},	// PreviousWeapon  L
-    {KEY_JOYSTICK_BUTTON_1+3},	// FlashbackWeapon Y
+    {KEY_JOYSTICK_BUTTON_1+14},	// NextWeapon        right
+    {KEY_JOYSTICK_BUTTON_1+12},	// PreviousWeapon    left
+    {KEY_JOYSTICK_BUTTON_1+13},	// FlashbackWeapon   up
 
-    {KEY_JOYSTICK_BUTTON_1+13},	// ImageIntensifier  up
-    {KEY_JOYSTICK_BUTTON_1+15},	// ThrowFlare        down
-    {KEY_JOYSTICK_BUTTON_1+14},	// Jetpack           right
-    {KEY_JOYSTICK_BUTTON_1+12},	// Taunt             left
+    {KEY_JOYSTICK_BUTTON_1+0},	// ImageIntensifier  A
+    {KEY_JOYSTICK_BUTTON_1+2},	// ThrowFlare        X
+    {KEY_JOYSTICK_BUTTON_1+15},	// Jetpack           down
+    {KEY_JOYSTICK_BUTTON_1+4},	// Taunt             L-stick click
     {KEY_VOID},
     {KEY_VOID},
     {KEY_VOID},
@@ -670,24 +673,24 @@ PLAYER_INPUT_CONFIGURATION DefaultPredatorInputSecondaryConfig =
 	KEY_JOYSTICK_BUTTON_1+5,	// CentreView  R-stick click
 
 	KEY_VOID,	// Walk
-	KEY_JOYSTICK_BUTTON_1+1,	// Crouch      B
-	KEY_JOYSTICK_BUTTON_1+0,	// Jump        A
+	KEY_JOYSTICK_BUTTON_1+7,	// Crouch      R (hold)
+	KEY_JOYSTICK_BUTTON_1+1,	// Jump        B
 
-	KEY_JOYSTICK_BUTTON_1+2,	// Operate     X (Minus works too)
+	KEY_JOYSTICK_BUTTON_1+3,	// Operate     Y (Minus works too)
 
 	KEY_JOYSTICK_BUTTON_1+9,	// FirePrimaryWeapon   ZR
 	KEY_JOYSTICK_BUTTON_1+8,	// FireSecondaryWeapon ZL
 
-    {KEY_JOYSTICK_BUTTON_1+7},	// NextWeapon      R
-    {KEY_JOYSTICK_BUTTON_1+6},	// PreviousWeapon  L
-    {KEY_JOYSTICK_BUTTON_1+3},	// FlashbackWeapon Y
+    {KEY_JOYSTICK_BUTTON_1+14},	// NextWeapon        right
+    {KEY_JOYSTICK_BUTTON_1+12},	// PreviousWeapon    left
+    {KEY_VOID},		// FlashbackWeapon
 
-    {KEY_JOYSTICK_BUTTON_1+13},	// Cloak             up
-    {KEY_JOYSTICK_BUTTON_1+15},	// CycleVisionMode   down
-    {KEY_JOYSTICK_BUTTON_1+14},	// ZoomIn            right
-    {KEY_JOYSTICK_BUTTON_1+12},	// ZoomOut           left
-    {KEY_JOYSTICK_BUTTON_1+4},	// GrapplingHook     L-stick click
-    {KEY_VOID},		// RecallDisk
+    {KEY_JOYSTICK_BUTTON_1+0},	// Cloak             A
+    {KEY_JOYSTICK_BUTTON_1+2},	// CycleVisionMode   X
+    {KEY_JOYSTICK_BUTTON_1+6},	// ZoomIn            L
+    {KEY_JOYSTICK_BUTTON_1+4},	// ZoomOut           L-stick click
+    {KEY_JOYSTICK_BUTTON_1+15},	// GrapplingHook     down
+    {KEY_JOYSTICK_BUTTON_1+13},	// RecallDisk        up
     {KEY_VOID},		// Taunt
 
     {KEY_VOID},
@@ -711,17 +714,17 @@ PLAYER_INPUT_CONFIGURATION DefaultAlienInputSecondaryConfig =
 	KEY_VOID,			// LookDown
 	KEY_JOYSTICK_BUTTON_1+5,	// CentreView  R-stick click
 
-	KEY_JOYSTICK_BUTTON_1+4,	// Walk
-	KEY_JOYSTICK_BUTTON_1+1,	// Crouch      B
-	KEY_JOYSTICK_BUTTON_1+0,	// Jump        A
+	KEY_JOYSTICK_BUTTON_1+6,	// Walk
+	KEY_JOYSTICK_BUTTON_1+7,	// Crouch      R (hold)
+	KEY_JOYSTICK_BUTTON_1+1,	// Jump        B
 
-	KEY_JOYSTICK_BUTTON_1+2,	// Operate     X (Minus works too)
+	KEY_JOYSTICK_BUTTON_1+3,	// Operate     Y (Minus works too)
 
 	KEY_JOYSTICK_BUTTON_1+9,	// FirePrimaryWeapon   ZR
 	KEY_JOYSTICK_BUTTON_1+8,	// FireSecondaryWeapon ZL
 
-    {KEY_JOYSTICK_BUTTON_1+13},	// AlternateVision   up
-    {KEY_JOYSTICK_BUTTON_1+15},	// Taunt             down
+    {KEY_JOYSTICK_BUTTON_1+0},	// AlternateVision   A
+    {KEY_JOYSTICK_BUTTON_1+2},	// Taunt             X
     {KEY_VOID},
     {KEY_VOID},
     {KEY_VOID},
