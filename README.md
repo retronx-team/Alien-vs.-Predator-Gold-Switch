@@ -1,5 +1,7 @@
 # Aliens versus Predator Gold for Nintendo Switch (updated)
 
+[![Downloads](https://img.shields.io/github/downloads/Weigh13/Alien-vs.-Predator-Gold-Switch/total?label=downloads)](https://github.com/Weigh13/Alien-vs.-Predator-Gold-Switch/releases) [![Latest release](https://img.shields.io/github/v/release/Weigh13/Alien-vs.-Predator-Gold-Switch)](https://github.com/Weigh13/Alien-vs.-Predator-Gold-Switch/releases/latest) [![YouTube](https://img.shields.io/badge/YouTube-The%20Logical%20Shaman-red?logo=youtube)](https://www.youtube.com/@thelogicalshaman) [![X](https://img.shields.io/badge/X-@LogicalShaman-black?logo=x)](https://x.com/LogicalShaman) [![Ko-fi](https://img.shields.io/badge/Ko--fi-Support-ff5e5b?logo=kofi&logoColor=white)](https://ko-fi.com/thelogicalshaman)
+
 An updated build of [retronx-team's Switch port](https://github.com/retronx-team/Alien-vs.-Predator-Gold-Switch) of *Aliens versus Predator Gold* (Rebellion, 1999–2000), which is based on the [icculus.org Linux port](http://icculus.org/avp/). The 2019 build no longer started on current firmware. This version is rebuilt with today's devkitPro toolchain and fixes a number of Switch problems.
 
 **You need your own copy of the game.** This repository contains only the engine. It includes no game data, and none will be provided. *Aliens versus Predator Classic 2000* is sold on Steam and GOG.
@@ -56,7 +58,6 @@ Launch from the homebrew menu while holding **R** on a game (full memory), or fr
 - **Movies and music:** moved to the current FFmpeg API. This also fixed a memory leak, looping movies, an audio buffer overflow and dropped audio frames.
 - **Readable text:** the pause menu, on-screen messages, mission briefings, loading tips and HUD were drawn at full 1080p and came out tiny. They're scaled up now, while the 3D view still renders at full resolution.
 - **Menu controls:** A and Plus confirm, B goes back. Previously Minus was Enter and Plus was Back.
-- **One-tap pause:** Plus no longer opens and immediately closes the pause menu.
 - **Switch keyboard** for profile names and other text fields. A blank profile name now reopens the keyboard instead of creating a profile called "DeadMeat".
 - **Default controller layout** for new profiles, based on the original port's sample profile.
 - **The Alien's sticks** work like the other species: left stick strafes, right stick turns.
@@ -83,3 +84,12 @@ The workflow in `.github/workflows/build.yml` does the same in the `devkitpro/de
 - 2026 update: [Weigh13](https://github.com/Weigh13) (The Logical Shaman), with Claude.
 
 This is an unofficial fan project, not affiliated with Rebellion, Disney/20th Century Studios or Nintendo.
+
+## Support
+This port is free and always will be. If it brought back some late nights in the vents, you can buy me a coffee on **[Ko-fi](https://ko-fi.com/thelogicalshaman)**. Tips support my homebrew work in general (they aren't payment for the game, which belongs to Rebellion). You can also follow along on **[YouTube](https://www.youtube.com/@thelogicalshaman)** and **[X](https://x.com/LogicalShaman)**.
+
+Prefer Bitcoin? Send to:
+
+```
+bc1q9sn79g47dqwhwcr5sq68gps5d0hxyudelnv6g3
+```
