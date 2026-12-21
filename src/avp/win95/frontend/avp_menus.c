@@ -622,9 +622,9 @@ extern void AvP_TriggerInGameMenus(void)
 }
 
 #if defined(__SWITCH__)
-/* In game the screen is set up at full resolution (1920x1080), but the menus
-   are laid out for 640x480, which made the pause menu tiny. Draw them on a
-   640x480 virtual screen, like the main menus, then put the game's back -
+/* The menus are laid out for 640x480, but in game the virtual screen is much
+   bigger, which made the pause menu tiny. Draw them on a 576x432 virtual
+   screen (a bit bigger than the main menus), then put the game's back -
    unless the menu itself changed the video mode (ScreenModeGeneration). */
 extern int ScreenModeGeneration;
 static void UpdateMenusAt640x480(void)
@@ -632,16 +632,17 @@ static void UpdateMenusAt640x480(void)
 	SCREENDESCRIPTORBLOCK saved = ScreenDescriptorBlock;
 	int gen = ScreenModeGeneration;
 
-	ScreenDescriptorBlock.SDB_Width     = 640;
-	ScreenDescriptorBlock.SDB_Height    = 480;
-	ScreenDescriptorBlock.SDB_CentreX   = 320;
-	ScreenDescriptorBlock.SDB_CentreY   = 240;
-	ScreenDescriptorBlock.SDB_ProjX     = 320;
-	ScreenDescriptorBlock.SDB_ProjY     = 240;
+	/* a little smaller than 640x480, so the menu comes out a little bigger */
+	ScreenDescriptorBlock.SDB_Width     = 576;
+	ScreenDescriptorBlock.SDB_Height    = 432;
+	ScreenDescriptorBlock.SDB_CentreX   = 288;
+	ScreenDescriptorBlock.SDB_CentreY   = 216;
+	ScreenDescriptorBlock.SDB_ProjX     = 288;
+	ScreenDescriptorBlock.SDB_ProjY     = 216;
 	ScreenDescriptorBlock.SDB_ClipLeft  = 0;
-	ScreenDescriptorBlock.SDB_ClipRight = 640;
+	ScreenDescriptorBlock.SDB_ClipRight = 576;
 	ScreenDescriptorBlock.SDB_ClipUp    = 0;
-	ScreenDescriptorBlock.SDB_ClipDown  = 480;
+	ScreenDescriptorBlock.SDB_ClipDown  = 432;
 
 	AvP_UpdateMenus();
 
