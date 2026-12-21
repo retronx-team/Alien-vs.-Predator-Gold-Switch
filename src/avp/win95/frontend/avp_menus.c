@@ -623,8 +623,8 @@ extern void AvP_TriggerInGameMenus(void)
 
 #if defined(__SWITCH__)
 /* The menus are laid out for 640x480, but in game the virtual screen is much
-   bigger, which made the pause menu tiny. Draw them on a 576x432 virtual
-   screen (a bit bigger than the main menus), then put the game's back -
+   bigger, which made the pause menu tiny. Draw them on a 512x384 virtual
+   screen (bigger than the main menus), then put the game's back -
    unless the menu itself changed the video mode (ScreenModeGeneration). */
 extern int ScreenModeGeneration;
 static void UpdateMenusAt640x480(void)
@@ -632,17 +632,17 @@ static void UpdateMenusAt640x480(void)
 	SCREENDESCRIPTORBLOCK saved = ScreenDescriptorBlock;
 	int gen = ScreenModeGeneration;
 
-	/* a little smaller than 640x480, so the menu comes out a little bigger */
-	ScreenDescriptorBlock.SDB_Width     = 576;
-	ScreenDescriptorBlock.SDB_Height    = 432;
-	ScreenDescriptorBlock.SDB_CentreX   = 288;
-	ScreenDescriptorBlock.SDB_CentreY   = 216;
-	ScreenDescriptorBlock.SDB_ProjX     = 288;
-	ScreenDescriptorBlock.SDB_ProjY     = 216;
+	/* smaller than 640x480, so the menu comes out bigger than the main menus */
+	ScreenDescriptorBlock.SDB_Width     = 512;
+	ScreenDescriptorBlock.SDB_Height    = 384;
+	ScreenDescriptorBlock.SDB_CentreX   = 256;
+	ScreenDescriptorBlock.SDB_CentreY   = 192;
+	ScreenDescriptorBlock.SDB_ProjX     = 256;
+	ScreenDescriptorBlock.SDB_ProjY     = 192;
 	ScreenDescriptorBlock.SDB_ClipLeft  = 0;
-	ScreenDescriptorBlock.SDB_ClipRight = 576;
+	ScreenDescriptorBlock.SDB_ClipRight = 512;
 	ScreenDescriptorBlock.SDB_ClipUp    = 0;
-	ScreenDescriptorBlock.SDB_ClipDown  = 432;
+	ScreenDescriptorBlock.SDB_ClipDown  = 384;
 
 	AvP_UpdateMenus();
 
@@ -2196,6 +2196,23 @@ static void ActUponUsersInput(void)
 			}
 			if (DebouncedKeyboardInput[KEY_ESCAPE] || DebouncedKeyboardInput[KEY_CR])
 				shown = 0;
+		}
+#endif
+
+#if defined(__SWITCH__)
+		/* A new profile needs a real name: confirming a blank one brings the
+		   keyboard back, cancelling it goes back to the profile list - instead
+		   of the 1999 game's fallback of naming the profile "DeadMeat". */
+		if (AvPMenus.CurrentMenu == AVPMENU_USERPROFILEENTERNAME && AvPMenus.PositionInTextField == 0
+		 && (DebouncedKeyboardInput[KEY_ESCAPE] || DebouncedKeyboardInput[KEY_CR]))
+		{
+			elementPtr->c.TextPtr[0] = 0;
+			if (!DebouncedKeyboardInput[KEY_CR])
+			{
+				AvPMenus.UserEnteringText = 0;
+				SetupNewMenu(AvPMenusData[AvPMenus.CurrentMenu].ParentMenu);
+			}
+			return;
 		}
 #endif
 
