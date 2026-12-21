@@ -24,7 +24,7 @@ jobs:
           dkp-pacman -Syu --noconfirm --needed \
             switch-sdl2 switch-openal-soft switch-ffmpeg switch-pkg-config switch-mesa switch-libdrm_nouveau
       - name: Build AvP_Gold.nro
-        run: make -f Makefile.libnx -j4 AvP_Gold.nro
+        run: make -f Makefile.libnx -j4 "$PWD/AvP_Gold.nro"
       - uses: actions/upload-artifact@v6
         with:
           name: AvP_Gold
