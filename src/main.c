@@ -648,8 +648,29 @@ static void DumpVideoModeInfo(SDL_Window* w) {
 }
 #endif
 
+int ScreenModeGeneration = 0;	/* bumped whenever the virtual screen changes */
+
+/* The game draws its 2D parts (HUD, on-screen messages, mission briefing,
+   loading tips) in "virtual" pixels. At the Switch's 1080p they came out
+   unreadably small, so in game the virtual screen is 480 lines tall (2.25x
+   at 1080p, 1.5x at 720p). The 3D view still renders at the full resolution. */
+static int InGameVirtualHeight(int h)
+{
+#if defined(__SWITCH__)
+	return h > 480 ? 480 : h;
+#else
+	return h;
+#endif
+}
+static int InGameVirtualWidth(int w, int h)
+{
+	int vh = InGameVirtualHeight(h);
+	return (h > 0 && vh != h) ? (w * vh + h / 2) / h : w;
+}
+
 static void SetWindowSize(int PhysicalWidth, int PhysicalHeight, int VirtualWidth, int VirtualHeight)
 {
+	ScreenModeGeneration++;
 #if defined(WINDOW_SIZE_DEBUG)
 	printf("SetWindowSize(%d,%d,%d,%d); %d\n", PhysicalWidth, PhysicalHeight, VirtualWidth, VirtualHeight, CurrentVideoMode);
 #endif
@@ -932,7 +953,7 @@ static int SetOGLVideoMode(int Width, int Height)
 
 	SDL_GetWindowSize(window, &Width, &Height);
 
-	SetWindowSize(Width, Height, Width, Height);
+	SetWindowSize(Width, Height, InGameVirtualWidth(Width, Height), InGameVirtualHeight(Height));
 	
 	int NewWidth, NewHeight;
 	SDL_GetWindowSize(window, &NewWidth, &NewHeight);
@@ -1359,7 +1380,7 @@ void CheckForWindowsMessages()
 						if (RenderingMode == RENDERING_MODE_SOFTWARE) {
 							SetWindowSize(WindowWidth, WindowHeight, 640, 480);
 						} else {
-							SetWindowSize(WindowWidth, WindowHeight, WindowWidth, WindowHeight);
+							SetWindowSize(WindowWidth, WindowHeight, InGameVirtualWidth(WindowWidth, WindowHeight), InGameVirtualHeight(WindowHeight));
 						}
 						if (pglViewport != NULL) {
 							SDL_GL_GetDrawableSize(window, &WindowWidth, &WindowHeight);
@@ -1408,45 +1429,85 @@ void CheckForWindowsMessages()
 		
 		numbuttons = SDL_JoystickNumButtons(joy);
 		if (numbuttons > 16) numbuttons = 16;
-		
+
+		{
+		/* Switch pad (SDL button numbers): 0 A, 1 B, 10 Plus, 11 Minus.
+		   Menus: A and Plus confirm, B and Minus go back.
+		   In game: Plus pauses (Escape), Minus is Enter; A and B are free to bind.
+		   While a control is being rebound every button passes through as itself,
+		   except Minus, which cancels. */
+		extern int AvPMenus_UserChangingKeyConfig(void);
+		static int joyHeldCR = 0, joyHeldEsc = 0;
+		static int latched[16];	/* meaning a held button had when pressed */
+		int inMenus = (main_loop_state != 5 || InGameMenusAreRunning());
+		int rebinding = inMenus && AvPMenus_UserChangingKeyConfig();
+		int wantCR = 0, wantEsc = 0;
+
 		for (x = 0; x < numbuttons; x++) {
-			if (SDL_JoystickGetButton(joy, x)) {
+			int down = SDL_JoystickGetButton(joy, x);
+			int mapped = 0;	/* 1 = Enter, 2 = Escape */
+
+			if (rebinding) {
+				if (x == 11) mapped = 2;
+			} else if (inMenus) {
+				if (x == 0 || x == 10) mapped = 1;
+				else if (x == 1 || x == 11) mapped = 2;
+			} else {
+				if (x == 10) mapped = 2;
+				else if (x == 11) mapped = 1;
+			}
+			/* A button keeps the meaning it had when it went down: Plus pauses
+			   as Escape, and must not turn into Enter (= "resume") the moment
+			   the pause menu opens while it is still held. */
+			if (down) {
+				if (latched[x]) mapped = latched[x] - 1;
+				else latched[x] = mapped + 1;
+			} else {
+				latched[x] = 0;
+			}
+
+			if (mapped) {
+				if (mapped == 1) wantCR |= down; else wantEsc |= down;
+				KeyboardInput[KEY_JOYSTICK_BUTTON_1+x] = 0;
+				continue;
+			}
+
+			if (down) {
 				GotAnyKey = 1;
-				if(KEY_JOYSTICK_BUTTON_1+x == KEY_JOYSTICK_BUTTON_12)
-				{
-					if (!KeyboardInput[KEY_CR]) {
-						KeyboardInput[KEY_CR] = 1;
-						DebouncedKeyboardInput[KEY_CR] = 1;
-						DebouncedGotAnyKey = 1;
-					}
-					continue;
-				}
-				else if(KEY_JOYSTICK_BUTTON_1+x == KEY_JOYSTICK_BUTTON_11)
-				{
-					if (!KeyboardInput[KEY_ESCAPE]) {
-						KeyboardInput[KEY_ESCAPE] = 1;
-						DebouncedKeyboardInput[KEY_ESCAPE] = 1;
-						DebouncedGotAnyKey = 1;
-					}
-					continue;
-				}
-				
 				if (!KeyboardInput[KEY_JOYSTICK_BUTTON_1+x]) {
 					KeyboardInput[KEY_JOYSTICK_BUTTON_1+x] = 1;
 					DebouncedKeyboardInput[KEY_JOYSTICK_BUTTON_1+x] = 1;
 					DebouncedGotAnyKey = 1;
 				}
 			} else {
-				if(KEY_JOYSTICK_BUTTON_1+x == KEY_JOYSTICK_BUTTON_12)
-				{
-					KeyboardInput[KEY_CR] = 0;
-				}
-				else if(KEY_JOYSTICK_BUTTON_1+x == KEY_JOYSTICK_BUTTON_11)
-				{
-					KeyboardInput[KEY_ESCAPE] = 0;
-				}
 				KeyboardInput[KEY_JOYSTICK_BUTTON_1+x] = 0;
-			}	
+			}
+		}
+
+		if (wantCR) {
+			GotAnyKey = 1;
+			if (!KeyboardInput[KEY_CR]) {
+				KeyboardInput[KEY_CR] = 1;
+				DebouncedKeyboardInput[KEY_CR] = 1;
+				DebouncedGotAnyKey = 1;
+			}
+			joyHeldCR = 1;
+		} else if (joyHeldCR) {
+			KeyboardInput[KEY_CR] = 0;
+			joyHeldCR = 0;
+		}
+		if (wantEsc) {
+			GotAnyKey = 1;
+			if (!KeyboardInput[KEY_ESCAPE]) {
+				KeyboardInput[KEY_ESCAPE] = 1;
+				DebouncedKeyboardInput[KEY_ESCAPE] = 1;
+				DebouncedGotAnyKey = 1;
+			}
+			joyHeldEsc = 1;
+		} else if (joyHeldEsc) {
+			KeyboardInput[KEY_ESCAPE] = 0;
+			joyHeldEsc = 0;
+		}
 		}
 
 		if(main_loop_state != 5 || InGameMenusAreRunning()) { /* Not Ingame */
@@ -1757,14 +1818,17 @@ int main(int argc, char *argv[])
 	}
 #endif
 
+	printf("argv[0]: %s\n", argc > 0 && argv[0] ? argv[0] : "(none)");
 	InitGameDirectories(argv[0]);
 	
+	printf("startup: game folder ok, starting SDL\n");
 	if (InitSDL() == -1) {
 		fprintf(stderr, "Could not find a sutable resolution!\n");
 		fprintf(stderr, "At least 512x384 is needed.  Does OpenGL work?\n");
 		exit(EXIT_FAILURE);
 	}
 		
+	printf("startup: SDL ok\n");
 	LoadCDTrackList();
 	
 	SetFastRandom();
@@ -1774,8 +1838,10 @@ int main(int argc, char *argv[])
 #elif ALIEN_DEMO
 	ffInit("alienfastfile/ffinfo.txt","alienfastfile/");
 #else
+	printf("startup: loading fastfiles\n");
 	ffInit("fastfile/ffinfo.txt","fastfile/");
 #endif
+	printf("startup: InitGame\n");
 	InitGame();
 
 	WindowWidth = VideoModeList[CurrentVideoMode].w;
@@ -1783,27 +1849,32 @@ int main(int argc, char *argv[])
 	SetOGLVideoMode(0, 0);
 	SetSoftVideoMode(640, 480, 16);
 	
+	printf("startup: video mode\n");
 	InitialVideoMode();
 
 	/* Env_List can probably be removed */
 	Env_List[0]->main = LevelName;
 
+	printf("startup: system and renderer\n");
 	InitialiseSystem();
 	InitialiseRenderer();
 	
 	LoadKeyConfiguration();
 	
+	printf("startup: sound\n");
 	SoundSys_Start();
 	//BinkSys_Init();
 
 	if (WantCDRom) CDDA_Start();
 	
+	printf("startup: text strings\n");
 	InitTextStrings();
 	
 	BuildMultiplayerLevelNameArray();
 	
 	ChangeDirectDrawObject();
 	AvP.LevelCompleted = 0;
+	printf("startup: player sounds\n");
 	LoadSounds("PLAYER");
 
 	/* is this still neccessary? */
@@ -1820,6 +1891,7 @@ int main(int argc, char *argv[])
 	SetLevelToLoad(AVP_ENVIRONMENT_INVASION);
 #endif
 
+	printf("startup: done, entering menus\n");
 	main_loop_state = 1;
 	
 	while(1)
@@ -1842,8 +1914,22 @@ static void main_loop(void) {
 			return;
 
 		case -1:
+#if defined(__SWITCH__)
+			/* "Exit" in the main menu, after the credits: actually quit. This
+			   used to stop the loop and leave the app frozen on the last frame,
+			   unable to even be closed from HOME. */
+			printf("exit: quitting\n");
+			{
+				extern void SoundSys_End(void);
+				extern void CDDA_End(void);
+				CDDA_End();
+				SoundSys_End();
+			}
+			exit(EXIT_SUCCESS);
+#else
 			printf("You can't exit the game!\n");
 			main_loop_state = 0;
+#endif
 			return;
 
 		case -999:

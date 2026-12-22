@@ -34,12 +34,12 @@ TARGET		:=	AvP_Gold
 BUILD		:=	build
 SOURCES		:=  source
 DATA		:=	data
-INCLUDES	:=	-Isrc/include -Isrc/avp -Isrc/avp/win95 -Isrc/avp/win95/gadgets -Isrc/avp/support -Isrc/avp/win95/frontend -Isrc/win95 -Isrc -I../openal-soft/include
+INCLUDES	:=	-Isrc/include -Isrc/avp -Isrc/avp/win95 -Isrc/avp/win95/gadgets -Isrc/avp/support -Isrc/avp/win95/frontend -Isrc/win95 -Isrc
 EXEFS_SRC	:=	exefs_src
 #ROMFS	:=	romfs
 
 APP_TITLE := Alien vs. Predator Gold
-APP_VERSION := 0.0.3
+APP_VERSION := 0.1.0
 APP_AUTHOR := M4xw, (c) 1999-2000 Rebellion
 
 #---------------------------------------------------------------------------------
@@ -52,14 +52,22 @@ DEFINES := -DUSE_OPENGL_ES=1
 CFLAGS	:=	-g -Wall -O3 -ftree-vectorize -ffast-math -funsafe-math-optimizations -ffunction-sections \
 			$(ARCH) $(DEFINES)
 
-CFLAGS	+=	-D__SWITCH__ $(INCLUDES) `sdl2-config --cflags`
+# Libraries come from devkitPro's portlibs (switch-sdl2, switch-openal-soft,
+# switch-ffmpeg), found with its pkg-config.
+PKGCONF	:=	$(DEVKITPRO)/portlibs/switch/bin/aarch64-none-elf-pkg-config
+PKGS	:=	sdl2 openal libavformat libavcodec libswscale libswresample libavutil
 
-CXXFLAGS	:= $(CFLAGS) -fno-rtti -fno-exceptions
+CFLAGS	+=	-D__SWITCH__ $(INCLUDES) $(shell $(PKGCONF) --cflags $(PKGS))
+
+CXXFLAGS	:= $(CFLAGS) -fno-rtti -fno-exceptions -Wno-register
+
+# C only: this 1999-era code predates C23 and the stricter GCC 14+ defaults.
+CFLAGS	+=	-std=gnu17 -fpermissive -fcommon
 
 ASFLAGS	:=	-g $(ARCH)
 LDFLAGS	=	-specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
 
-LIBS	:=	`sdl2-config --libs` -L../openal-soft/lib -lopenal-soft -lswresample -lswscale -lavformat -lavcodec -lavutil -lz -lm -lbz2
+LIBS	:=	$(shell $(PKGCONF) --libs --static $(PKGS)) -lnx -lm
 
 #---------------------------------------------------------------------------------
 # list of directories containing libraries, this must be the top level containing

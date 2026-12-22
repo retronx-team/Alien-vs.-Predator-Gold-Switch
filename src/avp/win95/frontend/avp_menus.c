@@ -621,12 +621,51 @@ extern void AvP_TriggerInGameMenus(void)
 //	SoundSys_PauseOn();
 }
 
+#if defined(__SWITCH__)
+/* The menus are laid out for 640x480, but in game the virtual screen is much
+   bigger, which made the pause menu tiny. Draw them on a 512x384 virtual
+   screen (bigger than the main menus), then put the game's back -
+   unless the menu itself changed the video mode (ScreenModeGeneration). */
+extern int ScreenModeGeneration;
+static void UpdateMenusAt640x480(void)
+{
+	SCREENDESCRIPTORBLOCK saved = ScreenDescriptorBlock;
+	int gen = ScreenModeGeneration;
+
+	/* smaller than 640x480, so the menu comes out bigger than the main menus */
+	ScreenDescriptorBlock.SDB_Width     = 512;
+	ScreenDescriptorBlock.SDB_Height    = 384;
+	ScreenDescriptorBlock.SDB_CentreX   = 256;
+	ScreenDescriptorBlock.SDB_CentreY   = 192;
+	ScreenDescriptorBlock.SDB_ProjX     = 256;
+	ScreenDescriptorBlock.SDB_ProjY     = 192;
+	ScreenDescriptorBlock.SDB_ClipLeft  = 0;
+	ScreenDescriptorBlock.SDB_ClipRight = 512;
+	ScreenDescriptorBlock.SDB_ClipUp    = 0;
+	ScreenDescriptorBlock.SDB_ClipDown  = 384;
+
+	AvP_UpdateMenus();
+
+	if (gen == ScreenModeGeneration)
+		ScreenDescriptorBlock = saved;
+}
+#endif
+
+int AvPMenus_UserChangingKeyConfig(void)
+{
+	return AvPMenus.UserChangingKeyConfig;
+}
+
 int AvP_InGameMenus(void)
 {
 	if(AvPMenus.MenusState == MENUSSTATE_INGAMEMENUS)
 	{
 		D3D_FadeDownScreen(ONE_FIXED/8,0);
+#if defined(__SWITCH__)
+		UpdateMenusAt640x480();
+#else
 		AvP_UpdateMenus();
+#endif
 		UpdateGammaSettings();
 
 		return 1;
@@ -2136,6 +2175,46 @@ static void ActUponUsersInput(void)
 	if (AvPMenus.UserEnteringText)
 	{
 		AVPMENU_ELEMENT *elementPtr = &AvPMenus.MenuElements[AvPMenus.CurrentlySelectedElement];
+
+#if defined(__SWITCH__)
+		/* No keyboard on a Switch: show the system keyboard once, then finish
+		   the entry the normal way (Enter when confirmed, Escape when cancelled). */
+		{
+			extern int Switch_TextEntry(char* buf, int maxlen);
+			static int shown = 0;
+			if (!shown && !DebouncedKeyboardInput[KEY_ESCAPE] && !DebouncedKeyboardInput[KEY_CR])
+			{
+				int maxlen = elementPtr->b.MaxTextLength > 0 ? elementPtr->b.MaxTextLength : 15;
+				int r;
+				shown = 1;
+				r = Switch_TextEntry(elementPtr->c.TextPtr, maxlen);
+				if (r >= 0)
+				{
+					AvPMenus.PositionInTextField = strlen(elementPtr->c.TextPtr);
+					DebouncedKeyboardInput[r ? KEY_CR : KEY_ESCAPE] = 1;
+				}
+			}
+			if (DebouncedKeyboardInput[KEY_ESCAPE] || DebouncedKeyboardInput[KEY_CR])
+				shown = 0;
+		}
+#endif
+
+#if defined(__SWITCH__)
+		/* A new profile needs a real name: confirming a blank one brings the
+		   keyboard back, cancelling it goes back to the profile list - instead
+		   of the 1999 game's fallback of naming the profile "DeadMeat". */
+		if (AvPMenus.CurrentMenu == AVPMENU_USERPROFILEENTERNAME && AvPMenus.PositionInTextField == 0
+		 && (DebouncedKeyboardInput[KEY_ESCAPE] || DebouncedKeyboardInput[KEY_CR]))
+		{
+			elementPtr->c.TextPtr[0] = 0;
+			if (!DebouncedKeyboardInput[KEY_CR])
+			{
+				AvPMenus.UserEnteringText = 0;
+				SetupNewMenu(AvPMenusData[AvPMenus.CurrentMenu].ParentMenu);
+			}
+			return;
+		}
+#endif
 
 		if (DebouncedKeyboardInput[KEY_ESCAPE] || DebouncedKeyboardInput[KEY_CR])
 		{

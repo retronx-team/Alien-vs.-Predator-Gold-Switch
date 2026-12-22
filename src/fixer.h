@@ -35,6 +35,24 @@
 #include <string.h>
 #include <limits.h>
 #include <inttypes.h> /* int64_t */
+#include <stddef.h>
+#include <math.h>
+#if defined(__cplusplus)
+/* Pull in the C++ library before the min/max macros below, so newer
+   libstdc++ headers (included later, sometimes inside extern "C") are
+   already guarded and never see them. */
+extern "C++" {
+#include <cmath>
+#include <cstdlib>
+#include <limits>
+#include <algorithm>
+#include <deque>
+#include <list>
+#include <vector>
+#include <map>
+#include <string>
+}
+#endif
 
 #include "files.h"
 

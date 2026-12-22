@@ -24,6 +24,13 @@
 #define APIENTRY
 #endif
 
+#if defined(USE_OPENGL_ES)
+/* OpenGL ES has no double-precision types: glDepthRangef takes floats. */
+typedef GLfloat avpGLclampd;
+#else
+typedef GLclampd avpGLclampd;
+#endif
+
 // Base OpenGL / OpenGL ES
 typedef void (APIENTRY *avpPFNGLACTIVETEXTUREPROC)(GLenum);
 typedef void (APIENTRY *avpPFNGLBINDTEXTUREPROC)(GLenum, GLuint);
@@ -34,7 +41,7 @@ typedef void (APIENTRY *avpPFNGLCULLFACEPROC)(GLenum);
 typedef void (APIENTRY *avpPFNGLDELETETEXTURESPROC)(GLsizei,const GLuint*);
 typedef void (APIENTRY *avpPFNGLDEPTHFUNCPROC)(GLenum);
 typedef void (APIENTRY *avpPFNGLDEPTHMASKPROC)(GLboolean);
-typedef void (APIENTRY *avpPFNGLDEPTHRANGEPROC)(GLclampd, GLclampd);
+typedef void (APIENTRY *avpPFNGLDEPTHRANGEPROC)(avpGLclampd, avpGLclampd);
 typedef void (APIENTRY *avpPFNGLDISABLEPROC)(GLenum);
 typedef void (APIENTRY *avpPFNGLDRAWELEMENTSPROC)(GLenum, GLsizei, GLenum, const GLvoid *);
 typedef void (APIENTRY *avpPFNGLENABLEPROC)(GLenum);

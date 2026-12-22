@@ -612,6 +612,125 @@ PLAYER_INPUT_CONFIGURATION DefaultAlienInputPrimaryConfig =
 	KEY_TAB,
 };
 #endif
+#if defined(__SWITCH__)
+/* Switch controller defaults for new profiles, built on the layout the
+   original port shipped in its sample profile (B jump, R crouch, Y use,
+   ZR/ZL fire, D-pad weapons), with the gaps filled in.
+   SDL button numbers: 0 A, 1 B, 2 X, 3 Y, 4/5 stick clicks, 6 L, 7 R, 8 ZL,
+   9 ZR, 10 Plus, 11 Minus, 12 left, 13 up, 14 right, 15 down.
+   Sticks move and look; Plus pauses. */
+PLAYER_INPUT_CONFIGURATION DefaultMarineInputSecondaryConfig =
+{
+	KEY_VOID,			// Forward     (left stick)
+	KEY_VOID,			// Backward
+	KEY_VOID,			// Left
+	KEY_VOID,			// Right
+
+	KEY_VOID,			// Strafe
+	KEY_VOID,			// StrafeLeft
+	KEY_VOID,			// StrafeRight
+
+	KEY_VOID,			// LookUp      (right stick)
+	KEY_VOID,			// LookDown
+	KEY_JOYSTICK_BUTTON_1+5,	// CentreView  R-stick click
+
+	KEY_JOYSTICK_BUTTON_1+6,	// Walk
+	KEY_JOYSTICK_BUTTON_1+7,	// Crouch      R (hold)
+	KEY_JOYSTICK_BUTTON_1+1,	// Jump        B
+
+	KEY_JOYSTICK_BUTTON_1+3,	// Operate     Y (Minus works too)
+
+	KEY_JOYSTICK_BUTTON_1+9,	// FirePrimaryWeapon   ZR
+	KEY_JOYSTICK_BUTTON_1+8,	// FireSecondaryWeapon ZL
+
+    {KEY_JOYSTICK_BUTTON_1+14},	// NextWeapon        right
+    {KEY_JOYSTICK_BUTTON_1+12},	// PreviousWeapon    left
+    {KEY_JOYSTICK_BUTTON_1+13},	// FlashbackWeapon   up
+
+    {KEY_JOYSTICK_BUTTON_1+0},	// ImageIntensifier  A
+    {KEY_JOYSTICK_BUTTON_1+2},	// ThrowFlare        X
+    {KEY_JOYSTICK_BUTTON_1+15},	// Jetpack           down
+    {KEY_JOYSTICK_BUTTON_1+4},	// Taunt             L-stick click
+    {KEY_VOID},
+    {KEY_VOID},
+    {KEY_VOID},
+    {KEY_VOID}
+};
+
+PLAYER_INPUT_CONFIGURATION DefaultPredatorInputSecondaryConfig =
+{
+	KEY_VOID,			// Forward     (left stick)
+	KEY_VOID,			// Backward
+	KEY_VOID,			// Left
+	KEY_VOID,			// Right
+
+	KEY_VOID,			// Strafe
+	KEY_VOID,			// StrafeLeft
+	KEY_VOID,			// StrafeRight
+
+	KEY_VOID,			// LookUp      (right stick)
+	KEY_VOID,			// LookDown
+	KEY_JOYSTICK_BUTTON_1+5,	// CentreView  R-stick click
+
+	KEY_VOID,	// Walk
+	KEY_JOYSTICK_BUTTON_1+7,	// Crouch      R (hold)
+	KEY_JOYSTICK_BUTTON_1+1,	// Jump        B
+
+	KEY_JOYSTICK_BUTTON_1+3,	// Operate     Y (Minus works too)
+
+	KEY_JOYSTICK_BUTTON_1+9,	// FirePrimaryWeapon   ZR
+	KEY_JOYSTICK_BUTTON_1+8,	// FireSecondaryWeapon ZL
+
+    {KEY_JOYSTICK_BUTTON_1+14},	// NextWeapon        right
+    {KEY_JOYSTICK_BUTTON_1+12},	// PreviousWeapon    left
+    {KEY_VOID},		// FlashbackWeapon
+
+    {KEY_JOYSTICK_BUTTON_1+0},	// Cloak             A
+    {KEY_JOYSTICK_BUTTON_1+2},	// CycleVisionMode   X
+    {KEY_JOYSTICK_BUTTON_1+6},	// ZoomIn            L
+    {KEY_JOYSTICK_BUTTON_1+4},	// ZoomOut           L-stick click
+    {KEY_JOYSTICK_BUTTON_1+15},	// GrapplingHook     down
+    {KEY_JOYSTICK_BUTTON_1+13},	// RecallDisk        up
+    {KEY_VOID},		// Taunt
+
+    {KEY_VOID},
+    KEY_VOID,
+    KEY_VOID,
+    KEY_VOID
+};
+
+PLAYER_INPUT_CONFIGURATION DefaultAlienInputSecondaryConfig =
+{
+	KEY_VOID,			// Forward     (left stick)
+	KEY_VOID,			// Backward
+	KEY_VOID,			// Left
+	KEY_VOID,			// Right
+
+	KEY_VOID,			// Strafe
+	KEY_VOID,			// StrafeLeft
+	KEY_VOID,			// StrafeRight
+
+	KEY_VOID,			// LookUp      (right stick)
+	KEY_VOID,			// LookDown
+	KEY_JOYSTICK_BUTTON_1+5,	// CentreView  R-stick click
+
+	KEY_JOYSTICK_BUTTON_1+6,	// Walk
+	KEY_JOYSTICK_BUTTON_1+7,	// Crouch      R (hold)
+	KEY_JOYSTICK_BUTTON_1+1,	// Jump        B
+
+	KEY_JOYSTICK_BUTTON_1+3,	// Operate     Y (Minus works too)
+
+	KEY_JOYSTICK_BUTTON_1+9,	// FirePrimaryWeapon   ZR
+	KEY_JOYSTICK_BUTTON_1+8,	// FireSecondaryWeapon ZL
+
+    {KEY_JOYSTICK_BUTTON_1+0},	// AlternateVision   A
+    {KEY_JOYSTICK_BUTTON_1+2},	// Taunt             X
+    {KEY_VOID},
+    {KEY_VOID},
+    {KEY_VOID},
+    {KEY_VOID}
+};
+#else
 PLAYER_INPUT_CONFIGURATION DefaultMarineInputSecondaryConfig =
 {
 	KEY_VOID,			// Forward;
@@ -728,6 +847,7 @@ PLAYER_INPUT_CONFIGURATION DefaultAlienInputSecondaryConfig =
     {KEY_VOID},
     {KEY_VOID}
 };
+#endif
 
 
 CONTROL_METHODS ControlMethods =
@@ -1379,7 +1499,12 @@ void ReadPlayerGameInput(STRATEGYBLOCK* sbPtr)
 				playerStatusPtr->Mvt_PitchIncrement = y2Axis;
 			}
 
+#if defined(__SWITCH__)
+            /* the Alien turns with the right stick too, like the others */
+            if(1)
+#else
             if(AvP.PlayerType != I_Alien)
+#endif
             {
                 if(x2Axis>JOYSTICK_DEAD_ZONE)
                 {
@@ -1412,7 +1537,12 @@ void ReadPlayerGameInput(STRATEGYBLOCK* sbPtr)
 			}
 		}
 
+#if defined(__SWITCH__)
+        /* left stick sideways strafes for every species, as for the Marine */
+        if (0)
+#else
         if (AvP.PlayerType == I_Alien)
+#endif
         {
             if(xAxis<-JOYSTICK_DEAD_ZONE)
             {

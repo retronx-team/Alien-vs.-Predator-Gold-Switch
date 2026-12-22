@@ -13,6 +13,10 @@
 #include "libavutil/avutil.h"
 #include "libavutil/channel_layout.h"
 #include "libswscale/swscale.h"
+#include "libavutil/imgutils.h"
+
+/* FFmpeg 5+ removed AVPicture; this keeps the old field names. */
+typedef struct { uint8_t* data[4]; int linesize[4]; } BinkPicture;
 
 
 //#define DISABLE_MOVIES
@@ -29,7 +33,7 @@ extern float PlatVolumeToGain(int volume);
 //#define AL_CHECK()		{ int err = alGetError(); if(err!=AL_NO_ERROR) printf("%s:%d ALError %04x\n", __FILE__, __LINE__, err); }
 #define AL_CHECK() {}
 
-#define FRAMEQUEUESIZE	4
+#define FRAMEQUEUESIZE	8
 
 static BOOL binkInitialized = FALSE;
 
@@ -38,21 +42,22 @@ struct binkMovie
 	AVFormatContext*	avContext;
 
 	int					videoStreamIndex;
-	AVCodec*			videoCodec;
+	const AVCodec*		videoCodec;
 	AVCodecContext* 	videoCodecContext;
 	AVFrame* 			videoFrame;
 	struct SwsContext*	videoScaleContext;
-	AVPicture			videoScalePicture;
+	BinkPicture		videoScalePicture;
 	uint				videoScaleWidth;
 	uint				videoScaleHeight;
 	uint				videoScaleFormat;
 	float				videoFrameRate;
 	
 	int					audioStreamIndex;
-	AVCodec* 			audioCodec;
+	const AVCodec* 		audioCodec;
 	AVCodecContext* 	audioCodecContext;
 	AVFrame* 			audioFrame;
 	char*				audioTempBuffer;
+	int					audioTempSize;
 
 	BOOL				alInited;
 	ALuint				alSource;
@@ -104,7 +109,18 @@ void BinkReleaseMovie(struct binkMovie* aMovie)
 	}
 
 	if(aMovie->videoScaleContext)
-		avpicture_free(&aMovie->videoScalePicture);
+	{
+		av_freep(&aMovie->videoScalePicture.data[0]);
+		sws_freeContext(aMovie->videoScaleContext);
+	}
+	if(aMovie->videoFrame)
+		av_frame_free(&aMovie->videoFrame);
+	if(aMovie->audioFrame)
+		av_frame_free(&aMovie->audioFrame);
+	if(aMovie->videoCodecContext)
+		avcodec_free_context(&aMovie->videoCodecContext);
+	if(aMovie->audioCodecContext)
+		avcodec_free_context(&aMovie->audioCodecContext);
 
 	if(aMovie->avContext)
 		avformat_close_input(&aMovie->avContext);
@@ -130,7 +146,7 @@ int BinkStartMovie(struct binkMovie* aMovie, const char* aFilename, BOOL aLoopFl
 		return 0;
 	}
 	 
-	if(!avformat_find_stream_info(aMovie->avContext, NULL) < 0)
+	if(avformat_find_stream_info(aMovie->avContext, NULL) < 0)
 	{
 		BinkReleaseMovie(aMovie);
 		return 0;
@@ -139,15 +155,23 @@ int BinkStartMovie(struct binkMovie* aMovie, const char* aFilename, BOOL aLoopFl
 	int numStreams = 0;
 	for(int i=0; i<aMovie->avContext->nb_streams; i++)
 	{
-		AVCodecContext* codec_context = aMovie->avContext->streams[i]->codec;
-		AVCodec* codec = avcodec_find_decoder(codec_context->codec_id);
+		AVCodecParameters* par = aMovie->avContext->streams[i]->codecpar;
+		const AVCodec* codec = avcodec_find_decoder(par->codec_id);
 		if(codec)
 		{
-			if((codec_context->codec_type==AVMEDIA_TYPE_VIDEO && aMovie->videoStreamIndex>=0) || (codec_context->codec_type==AVMEDIA_TYPE_AUDIO && aMovie->audioStreamIndex>=0))
+			if((par->codec_type==AVMEDIA_TYPE_VIDEO && (aMovie->videoStreamIndex>=0 || aMusicFlag)) || (par->codec_type==AVMEDIA_TYPE_AUDIO && aMovie->audioStreamIndex>=0))
+				continue;
+			if(par->codec_type!=AVMEDIA_TYPE_VIDEO && par->codec_type!=AVMEDIA_TYPE_AUDIO)
 				continue;
 
-			if(avcodec_open2(codec_context, codec, 0) < 0)
+			AVCodecContext* codec_context = avcodec_alloc_context3(codec);
+			if(!codec_context)
 				continue;
+			if(avcodec_parameters_to_context(codec_context, par) < 0 || avcodec_open2(codec_context, codec, 0) < 0)
+			{
+				avcodec_free_context(&codec_context);
+				continue;
+			}
 
 			if(codec_context->codec_type==AVMEDIA_TYPE_VIDEO && !aMusicFlag)
 			{
@@ -192,13 +216,13 @@ int BinkDecodeFrameInternal(struct binkMovie* aMovie, AVPacket* aPacket)
 	// decode video frame
 	if(aPacket->stream_index == aMovie->videoStreamIndex)
 	{
-		int decoded_frame_ready = 0;
-		int len = avcodec_decode_video2(aMovie->videoCodecContext, aMovie->videoFrame, &decoded_frame_ready, aPacket);
-		if(len<0)
+		if(avcodec_send_packet(aMovie->videoCodecContext, aPacket) < 0)
 			return aMovie->looping;
-			
-		if(decoded_frame_ready<1)
+		int rv = avcodec_receive_frame(aMovie->videoCodecContext, aMovie->videoFrame);
+		if(rv == AVERROR(EAGAIN))
 			return 1;
+		if(rv < 0)
+			return aMovie->looping;
 			
 		if(aMovie->videoScaleContext==NULL)
 		{
@@ -214,28 +238,32 @@ int BinkDecodeFrameInternal(struct binkMovie* aMovie, AVPacket* aPacket)
 			if(aMovie->videoScaleContext==NULL)
 				return 0;
 		
-			avpicture_alloc(&aMovie->videoScalePicture, aMovie->videoScaleFormat, aMovie->videoScaleWidth, aMovie->videoScaleHeight);
+			if(av_image_alloc(aMovie->videoScalePicture.data, aMovie->videoScalePicture.linesize, aMovie->videoScaleWidth, aMovie->videoScaleHeight, aMovie->videoScaleFormat, 16) < 0)
+				return 0;
 		}
 
-		sws_scale(aMovie->videoScaleContext, aMovie->videoFrame->data, aMovie->videoFrame->linesize, 0, aMovie->videoFrame->height, aMovie->videoScalePicture.data, aMovie->videoScalePicture.linesize);
+		sws_scale(aMovie->videoScaleContext, (const uint8_t* const*)aMovie->videoFrame->data, aMovie->videoFrame->linesize, 0, aMovie->videoFrame->height, aMovie->videoScalePicture.data, aMovie->videoScalePicture.linesize);
 	}
 	
 	// decode audio frame
 	else if(aPacket->stream_index == aMovie->audioStreamIndex)
 	{
 	
-		int packageSize= aPacket->size;
-		
-		int decoded_frame_ready = 0;
-		av_frame_unref(aMovie->audioFrame);
-		//avcodec_get_frame_defaults(aMovie->audioFrame);
-		
-		int len = avcodec_decode_audio4(aMovie->audioCodecContext, aMovie->audioFrame, &decoded_frame_ready, aPacket);
-		if(len<0)
+		/* FFmpeg 5+: one packet can give several audio frames (Bink audio does). */
+		if(avcodec_send_packet(aMovie->audioCodecContext, aPacket) < 0)
 			return aMovie->looping;
-		
+
 		if(!SoundSys_IsOn())
 			return 0;
+
+		for(;;)
+		{
+		av_frame_unref(aMovie->audioFrame);
+		int rv = avcodec_receive_frame(aMovie->audioCodecContext, aMovie->audioFrame);
+		if(rv == AVERROR(EAGAIN) || rv == AVERROR_EOF)
+			break;
+		if(rv < 0)
+			return aMovie->looping;
 
 		if(!aMovie->alInited)
 		{
@@ -259,23 +287,33 @@ int BinkDecodeFrameInternal(struct binkMovie* aMovie, AVPacket* aPacket)
 			for(int i=0; i<aMovie->alNumFreeBuffers; i++)
 				aMovie->alFreeBuffers[i] = aMovie->alBuffers[i];
 			
-			switch(aMovie->audioFrame->channel_layout)
+			switch(aMovie->audioFrame->ch_layout.nb_channels)
 			{
-				case AV_CH_LAYOUT_MONO:
+				case 1:
 					aMovie->alFormat = (aMovie->audioFrame->format == AV_SAMPLE_FMT_U8) ? AL_FORMAT_MONO8 : AL_FORMAT_MONO16;
 					aMovie->alNumChannels = 1;
 					break;
-				case AV_CH_LAYOUT_STEREO:
+				case 2:
 					aMovie->alFormat = (aMovie->audioFrame->format == AV_SAMPLE_FMT_U8) ? AL_FORMAT_STEREO8 : AL_FORMAT_STEREO16;
 					aMovie->alNumChannels = 2;
 					break;
 			}
 			
 			aMovie->alSampleRate = aMovie->audioFrame->sample_rate;
-			aMovie->audioTempBuffer = malloc(aMovie->alNumChannels * aMovie->audioFrame->nb_samples * 2 * 2);
 			aMovie->alInited=TRUE;
 		}
 
+		{	/* frames can grow after the first one: keep the scratch buffer big enough */
+			int need = aMovie->alNumChannels * aMovie->audioFrame->nb_samples * 2 * 2;
+			if(need > aMovie->audioTempSize)
+			{
+				char* nb = realloc(aMovie->audioTempBuffer, need);
+				if(!nb)
+					return 0;
+				aMovie->audioTempBuffer = nb;
+				aMovie->audioTempSize = need;
+			}
+		}
 
 		memset(aMovie->audioTempBuffer, 0, aMovie->alNumChannels * aMovie->audioFrame->nb_samples * 2 * 2);
 
@@ -395,6 +433,7 @@ int BinkDecodeFrameInternal(struct binkMovie* aMovie, AVPacket* aPacket)
 			aMovie->alNumFreeBuffers--;
 			aMovie->alFreeBuffers[aMovie->alNumFreeBuffers] = 0;
 		}
+		}	/* for each decoded audio frame */
 	}
 	return 1;
 }
@@ -403,24 +442,30 @@ int BinkDecodeFrameInternal(struct binkMovie* aMovie, AVPacket* aPacket)
 
 int BinkDecodeFrame(struct binkMovie* aMovie)
 {
-	AVPacket packet;
-	av_init_packet(&packet);
+	AVPacket* packet = av_packet_alloc();
+	if(!packet)
+		return 0;
 
-	if(av_read_frame(aMovie->avContext, &packet) < 0)
+	if(av_read_frame(aMovie->avContext, packet) < 0)
 	{
 		if(!aMovie->looping)
+		{
+			av_packet_free(&packet);
 			return 0;
+		}
 
 		av_seek_frame(aMovie->avContext, -1, 0, 0);
-		if(av_read_frame(aMovie->avContext, &packet) < 0)
+		if(aMovie->videoCodecContext) avcodec_flush_buffers(aMovie->videoCodecContext);
+		if(aMovie->audioCodecContext) avcodec_flush_buffers(aMovie->audioCodecContext);
+		if(av_read_frame(aMovie->avContext, packet) < 0)
+		{
+			av_packet_free(&packet);
 			return 0;
+		}
 	}
 
-	int result = BinkDecodeFrameInternal(aMovie, &packet);
-	
-//	if(packet.data)
-//		av_free_packet(&packet);
-		
+	int result = BinkDecodeFrameInternal(aMovie, packet);
+	av_packet_free(&packet);
 	return result;
 }
 
@@ -472,7 +517,6 @@ BOOL BinkSys_Init()
 	if(binkInitialized)
 		return TRUE;
 
-	av_register_all();
 	
 	binkInitialized = TRUE;	
 	return binkInitialized;
